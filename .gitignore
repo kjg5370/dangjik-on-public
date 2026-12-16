@@ -1,0 +1,19 @@
+# 비밀 정보 — 절대 올리지 않음
+.env
+.env.*
+*.key
+.dev.vars
+.dev.vars.*
+# 실제 운영 데이터 (가상 데이터만 저장소에 둡니다)
+real-data/
+# 도구·OS 파일
+.wrangler/
+node_modules/
+.DS_Store
+Thumbs.db
+desktop.ini
+# 개인별 AI 도구 설정 (역할 등) — 사람마다 다르므로 올리지 않음
+CLAUDE.local.md
+
+# 기관 내부 서버의 SQLite DB 파일 (실제 근무 기록 — 올리지 않음)
+data/

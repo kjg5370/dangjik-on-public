@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0f1b3d">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="당직ON">
+  <title>당직ON</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <!-- 글꼴: 본문 Noto Sans KR, 숫자 Space Grotesk (인터넷이 없으면 기기 글꼴로 표시) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&family=Space+Grotesk:wght@500;700&display=swap">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div class="shell">
+    <header class="appbar">
+      <button type="button" class="appbar-back" id="backBtn" aria-label="뒤로 가기" hidden>←</button>
+      <h1 class="appbar-title" id="pageTitle">당직ON</h1>
+      <span class="appbar-meta" id="appbarMeta"></span>
+    </header>
+    <main id="app" tabindex="-1"></main>
+    <nav class="tabbar" id="tabbar" aria-label="주 메뉴" hidden></nav>
+    <button type="button" class="fab fab-menu" id="menuFab" aria-label="전체 메뉴 열기" aria-haspopup="dialog" aria-controls="drawer" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span>전체</span></button>
+    <div class="drawer" id="drawer" role="dialog" aria-modal="true" aria-label="전체 메뉴" hidden></div>
+    <a class="fab" id="fab" href="#/chat" aria-label="당직 도우미 열기" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/><path d="M8.5 10.5h.01M12 10.5h.01M15.5 10.5h.01"/></svg></a>
+  </div>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="vendor/jsQR.js"></script>
+  <script src="js/config.js"></script>
+  <script src="js/data.js"></script>
+  <script src="js/store.js"></script>
+  <script src="js/roster.js"></script>
+  <script src="js/journal.js"></script>
+  <script src="js/forms.js"></script>
+  <script src="js/ai.js"></script>
+  <script src="js/floorplan.js"></script>
+  <script src="js/map3d.js"></script>
+  <script src="js/app.js"></script>
+  <script>
+    // 웹앱 설치(홈 화면에 추가)와 오프라인 시연을 위한 서비스 워커
+    if ('serviceWorker' in navigator && location.protocol === 'https:') {
+      navigator.serviceWorker.register('sw.js').catch(function () {});
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,47 @@
+name: 기본 점검
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: 자바스크립트 문법 확인
+        run: |
+          for f in js/*.js sw.js; do
+            node --check "$f" || exit 1
+          done
+          # 서버 함수는 ES 모듈(export) 형식
+          for f in functions/api/*.js; do
+            node --input-type=module --check < "$f" || { echo "::error file=$f::문법 오류"; exit 1; }
+          done
+          # 기관 내부 서버 · 도구
+          for f in server/*.mjs tools/*.mjs; do
+            node --check "$f" || exit 1
+          done
+
+      - name: manifest 형식 확인
+        run: node -e "JSON.parse(require('fs').readFileSync('manifest.webmanifest','utf8'))"
+
+      - name: API 키 노출 확인
+        run: |
+          if grep -rnE "sk-ant-[A-Za-z0-9_-]{10,}|sk-[A-Za-z0-9]{20,}|AIza[0-9A-Za-z_-]{30,}" \
+               --exclude-dir=.git --exclude-dir=vendor .; then
+            echo "::error::API 키로 보이는 문자열이 있습니다. 코드에서 지우고 서버 .env에만 두세요."
+            exit 1
+          fi
+
+      - name: 실제 데이터 폴더 확인
+        run: |
+          if [ -d real-data ] || ls .env* .dev.vars* 2>/dev/null; then
+            echo "::error::real-data/, .env, .dev.vars 파일은 저장소에 올리지 않습니다."
+            exit 1
+          fi

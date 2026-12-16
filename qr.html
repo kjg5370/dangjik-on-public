@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>순찰 실 QR코드 인쇄 · 당직ON</title>
+  <style>
+    body { font-family: "Malgun Gothic", "Apple SD Gothic Neo", sans-serif; margin: 24px; color: #111827; }
+    h1 { font-size: 24px; margin: 0 0 6px; }
+    .guide { color: #4b5563; margin: 0 0 16px; }
+    .guide code { background: #f3f4f6; padding: 2px 6px; border-radius: 4px; }
+    button { font: inherit; font-weight: 700; padding: 12px 20px; border-radius: 10px; border: 0; background: #1d4ed8; color: #fff; cursor: pointer; }
+    .sheet { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; margin-top: 20px; }   /* 화면: 폭에 맞춰 칸 수, 인쇄는 3칸 */
+    .floor { grid-column: 1 / -1; font-size: 18px; font-weight: 700; margin: 12px 0 0; border-bottom: 2px solid #1e3a8a; padding-bottom: 4px; }
+    .card { border: 2px dashed #9ca3af; border-radius: 12px; padding: 16px; text-align: center; break-inside: avoid; }
+    .card .brand { font-weight: 700; color: #1e3a8a; }
+    .card .name { font-size: 20px; font-weight: 700; margin: 4px 0 0; }
+    .card .place { color: #4b5563; margin: 0 0 8px; }
+    .card svg { width: 160px; height: 160px; }
+    .card .hint { font-size: 13px; color: #4b5563; margin-top: 6px; }
+    .card { cursor: zoom-in; }
+    .btn-sub { background: #fff; color: #1d4ed8; border: 2px solid #1d4ed8; margin-left: 8px; }
+    /* 한 장씩 크게 보기 (화면 전체 · 이전 · 다음) */
+    .zoom { position: fixed; inset: 0; z-index: 50; background: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 16px; box-sizing: border-box; }
+    .zoom[hidden] { display: none; }
+    .zoom .z-brand { font-weight: 800; color: #1e3a8a; font-size: 18px; }
+    .zoom .z-name { font-size: clamp(24px, 6vw, 40px); font-weight: 900; margin: 0; text-align: center; }
+    .zoom .z-place { color: #4b5563; margin: 0; font-size: 18px; }
+    .zoom .z-qr svg { width: min(86vw, 62vh); height: min(86vw, 62vh); display: block; }
+    .zoom .z-count { color: #6b7280; font-size: 15px; font-variant-numeric: tabular-nums; }
+    .zoom .z-nav { display: flex; gap: 10px; width: min(560px, 100%); }
+    .zoom .z-nav button { flex: 1; min-height: 56px; font-size: 18px; }
+    .zoom .z-nav button:disabled { opacity: .35; cursor: default; }
+    .zoom .z-close { position: absolute; top: 12px; right: 12px; width: 48px; height: 48px; padding: 0; border-radius: 999px; background: #eef2ff; color: #1e3a8a; font-size: 22px; }
+    @media (max-width: 420px) { body { margin: 16px; } .card svg { width: 130px; height: 130px; } }
+    @media print { .no-print, .zoom { display: none !important; } body { margin: 10mm; } .sheet { grid-template-columns: repeat(3, 1fr); } .card svg { width: 160px; height: 160px; } }
+  </style>
+</head>
+<body>
+  <div class="no-print">
+    <h1>순찰 실 QR코드</h1>
+    <p class="guide">실마다 1장씩 실 출입문 옆에 붙입니다(보호(통제)구역 실은 점검하지 않아 빠집니다). 1회차 순찰 때 찍으면 그 실 보안점검으로 바로 가고, 찍은 시각이 보안점검표 '점검시간'에 남습니다.</p>
+    <p class="guide">이 QR코드는 지금 열려 있는 주소(<code id="base"></code>)를 가리킵니다.
+      배포한 주소에서 이 페이지를 열어 인쇄해야 스마트폰에서 바로 열립니다.</p>
+    <button type="button" onclick="window.print()">인쇄하기</button>
+    <button type="button" class="btn-sub" id="zoomStart">한 장씩 크게 보기</button>
+    <p class="guide" style="margin-top:10px">QR 카드를 누르면 그 QR이 화면 가득 크게 나옵니다. [이전] · [다음](또는 ← → 키, 좌우로 밀기)으로 한 장씩 넘깁니다.</p>
+  </div>
+  <div class="zoom" id="zoom" role="dialog" aria-modal="true" aria-label="QR 크게 보기" hidden>
+    <button type="button" class="z-close" id="zClose" aria-label="닫기">✕</button>
+    <div class="z-brand" id="zBrand"></div>
+    <p class="z-name" id="zName"></p>
+    <p class="z-place" id="zPlace"></p>
+    <div class="z-qr" id="zQr"></div>
+    <div class="z-count" id="zCount"></div>
+    <div class="z-nav"><button type="button" id="zPrev">‹ 이전</button><button type="button" id="zNext">다음 ›</button></div>
+  </div>
+  <div class="sheet" id="sheet"></div>
+
+  <script src="vendor/qrcode.js"></script>
+  <script src="js/data.js"></script>
+  <script>
+    (function () {
+      // 이 페이지가 있는 폴더 주소 (Cloudflare가 /qr.html을 /qr로 바꿔 열어도 같은 값)
+      var base = location.origin + location.pathname.replace(/[^/]*$/, '');
+      document.getElementById('base').textContent = base;
+      var sheet = document.getElementById('sheet');
+      // 층 · 실: 관리자 페이지에서 QR을 누르면 넣어 둔 현재 층 · 실 → 이 기기 앱이 받아 둔 기준 데이터 → js/data.js 순서로 씁니다.
+      //   (관리자에서 새로 만든 층 · 실도 QR을 인쇄할 수 있게)  ?loc=층 id 이면 그 층 실만, ?room=실 id 이면 그 실만, ?loc=office 이면 당직실만.
+      // 순찰 · 점검 단위는 실: QR은 실마다 1장 (주소 …#/room/실 id). 실 id가 없는 예전 데이터는 앱과 같은 규칙으로 만듭니다.
+      function readJson(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }
+      var adm = readJson('dangjikon:qr-locs'), ref = readJson('dangjikon:ref');
+      var locs = adm && Array.isArray(adm.locations) && adm.locations.length && adm.locations[0].rooms ? adm.locations
+        : (ref && ref.data && Array.isArray(ref.data.locations) && ref.data.locations.length ? ref.data.locations : DEMO.locations);
+      function roomsOf(l) {
+        return (l.rooms || []).map(function (x, k) {
+          var o = typeof x === 'string' ? { name: x } : x;
+          return { id: o.id || ('r' + String(l.id).replace(/^loc/, '') + String(k + 1).padStart(2, '0')), name: o.name, restricted: !!o.restricted, off: !!o.off };
+        });
+      }
+      var qs = new URLSearchParams(location.search), only = qs.get('loc'), oneRoom = qs.get('room');
+      if (only && only !== 'office') locs = locs.filter(function (l) { return l.id === only; });
+      // 당직실 QR: 2~4회차 순찰을 마칠 때 찍습니다 (당직실에 붙여 주세요)
+      if ((!only && !oneRoom) || only === 'office') (function () {
+        var qr = qrcode(0, 'M');
+        qr.addData(base + 'index.html#/office');
+        qr.make();
+        var card = document.createElement('div');
+        card.className = 'card';
+        card.innerHTML = '<div class="brand">당직ON 순찰 종료</div><p class="name">당직실</p><p class="place">2~4회차 순찰을 마칠 때 찍습니다</p>' +
+          qr.createSvgTag({ cellSize: 4, margin: 2, scalable: true }) + '<div class="hint">당직실 출입구에 붙여 주세요</div>';
+        card.querySelector('svg').setAttribute('aria-label', '당직실 순찰 종료 QR코드');
+        sheet.appendChild(card);
+      })();
+      if (only === 'office') return;
+      var n = 0;
+      locs.forEach(function (l) {
+        var rs = roomsOf(l).filter(function (r) { return !r.restricted && !r.off && (!oneRoom || r.id === oneRoom); });   // 사용 안 함 실 제외
+        if (!rs.length) return;
+        var h = document.createElement('p');
+        h.className = 'floor';
+        h.textContent = l.name + (l.place && l.place !== l.name ? ' · ' + l.place : '') + ' (' + rs.length + '실)';
+        if (!oneRoom) sheet.appendChild(h);
+        rs.forEach(function (rm) {
+          var url = base + 'index.html#/room/' + encodeURIComponent(rm.id) + '?via=qr';
+          var qr = qrcode(0, 'M');
+          qr.addData(url);
+          qr.make();
+          var card = document.createElement('div');
+          card.className = 'card';
+          card.innerHTML = '<div class="brand">당직ON 보안점검</div>' +
+            '<p class="name"></p><p class="place"></p>' + qr.createSvgTag({ cellSize: 4, margin: 2, scalable: true }) +
+            '<div class="hint">실 출입문 옆에 붙여 주세요</div>';
+          card.querySelector('.name').textContent = rm.name;
+          card.querySelector('.place').textContent = l.name;
+          card.querySelector('svg').setAttribute('aria-label', l.name + ' ' + rm.name + ' 점검 QR코드');
+          sheet.appendChild(card);
+          n++;
+        });
+      });
+      if (!n) sheet.appendChild(document.createTextNode('인쇄할 실을 찾지 못했습니다. 관리자 페이지에서 QR을 다시 눌러 주세요.'));
+
+      // 한 장씩 크게 보기: 카드를 누르거나 [한 장씩 크게 보기] → 화면 가득 · [이전] [다음] · ← → · 좌우로 밀기 · Esc
+      var cards = Array.prototype.slice.call(sheet.querySelectorAll('.card')), zi = 0, zoom = document.getElementById('zoom');
+      function zShow(i) {
+        if (!cards.length) return;
+        zi = Math.max(0, Math.min(cards.length - 1, i));
+        var c = cards[zi];
+        document.getElementById('zBrand').textContent = c.querySelector('.brand').textContent;
+        document.getElementById('zName').textContent = c.querySelector('.name').textContent;
+        document.getElementById('zPlace').textContent = c.querySelector('.place').textContent;
+        var q = document.getElementById('zQr'); q.innerHTML = '';
+        q.appendChild(c.querySelector('svg').cloneNode(true));
+        document.getElementById('zCount').textContent = (zi + 1) + ' / ' + cards.length;
+        document.getElementById('zPrev').disabled = zi === 0;
+        document.getElementById('zNext').disabled = zi === cards.length - 1;
+        if (zoom.hidden) { zoom.hidden = false; document.body.style.overflow = 'hidden'; document.getElementById('zNext').focus(); }
+      }
+      function zClose() { zoom.hidden = true; document.body.style.overflow = ''; var c = cards[zi]; if (c) c.scrollIntoView({ block: 'center' }); }
+      cards.forEach(function (c, i) { c.tabIndex = 0; c.setAttribute('role', 'button'); c.addEventListener('click', function () { zShow(i); }); c.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); zShow(i); } }); });
+      document.getElementById('zoomStart').addEventListener('click', function () { zShow(0); });
+      document.getElementById('zPrev').addEventListener('click', function () { zShow(zi - 1); });
+      document.getElementById('zNext').addEventListener('click', function () { zShow(zi + 1); });
+      document.getElementById('zClose').addEventListener('click', zClose);
+      document.addEventListener('keydown', function (e) {
+        if (zoom.hidden) return;
+        if (e.key === 'Escape') zClose(); else if (e.key === 'ArrowLeft') zShow(zi - 1); else if (e.key === 'ArrowRight') zShow(zi + 1);
+      });
+      var tx = null;   // 좌우로 밀기
+      zoom.addEventListener('touchstart', function (e) { tx = e.touches[0].clientX; }, { passive: true });
+      zoom.addEventListener('touchend', function (e) {
+        if (tx === null) return;
+        var dx = e.changedTouches[0].clientX - tx; tx = null;
+        if (Math.abs(dx) > 50) zShow(zi + (dx < 0 ? 1 : -1));
+      });
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#0f1b3d">
+  <title>당직ON 관리자</title>
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <!-- 글꼴: 본문 Noto Sans KR, 숫자 Space Grotesk (인터넷이 없으면 기기 글꼴로 표시) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&family=Space+Grotesk:wght@500;700&display=swap">
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/admin.css">
+</head>
+<body class="admin">
+  <!-- 당직ON 관리자 페이지 (PC 화면). 기준 데이터는 /api/admin으로 서버 DB에 저장하고, 앱은 /api/ref로 받습니다.
+       접속: 관리자 코드(Secret ADMIN_PASSCODE). 사람별 인증은 운영 전환 과제입니다. -->
+  <div id="admin"></div>
+  <div class="ad-toast" id="adToast" role="status" aria-live="polite"></div>
+  <div class="print-area" id="printArea"></div>
+
+  <script src="js/config.js"></script>
+  <script src="js/data.js"></script>
+  <script src="js/forms.js"></script>
+  <script src="js/ai.js"></script>
+  <script src="js/floorplan.js"></script>
+  <script src="vendor/jsQR.js"></script>
+  <script src="js/admin.js"></script>
+</body>
+</html>
